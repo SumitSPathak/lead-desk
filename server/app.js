@@ -36,15 +36,28 @@ export function createApp({ db, mailer = createMailer(db), clock = () => new Dat
     }
     const leadTeam = TEAMS.includes(team) ? team : 'sales';
 
+    if (submission_id != null && (typeof submission_id !== 'string' || !submission_id.trim())) {
+      return res.status(400).json({ error: 'Invalid submission ID' });
+    }
+
+    // Claim the key before yielding to the mail provider, even across API instances.
+    const result = db.prepare(`
+      INSERT INTO leads (name, email, phone, message, team, submission_id, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(submission_id) DO NOTHING
+    `).run(name.trim(), email.trim(), phone ?? null, message.trim(), leadTeam,
+      submission_id ?? null, clock().toISOString());
+
+    if (!result.changes) {
+      const existing = db.prepare('SELECT id FROM leads WHERE submission_id = ?').get(submission_id);
+      return res.json({ id: existing.id });
+    }
+
     await mailer.send({
       to: email,
       subject: 'Thanks for your enquiry',
       body: `Hi ${name.trim()}, thanks for getting in touch. Our ${leadTeam} team will reply shortly.`,
     });
-
-    const result = db
-      .prepare('INSERT INTO leads (name, email, phone, message, team, submission_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .run(name.trim(), email.trim(), phone ?? null, message.trim(), leadTeam, submission_id ?? null, clock().toISOString());
 
     res.status(201).json({ id: Number(result.lastInsertRowid) });
   });

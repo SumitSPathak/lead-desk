@@ -126,3 +126,16 @@ test('parallel submissions and later retries create one lead and one receipt per
     assert.equal(db.prepare('SELECT count(*) AS n FROM ' + table).get().n, 4);
   }
 });
+
+test('submission index upgrades existing duplicate keys without deleting leads', t => {
+  const db = openDb();
+  t.after(() => db.close());
+  db.exec(readFileSync(new URL('../server/migrations/001_init.sql', import.meta.url), 'utf8'));
+  insert(db);
+  insert(db);
+  db.exec("UPDATE leads SET submission_id='retry'");
+  db.exec(readFileSync(new URL('../server/migrations/007_submission_keys.sql', import.meta.url), 'utf8'));
+  const keys = db.prepare('SELECT submission_id FROM leads ORDER BY id').all();
+  assert.deepEqual(keys.map(row => row.submission_id), ['retry', null]);
+  assert.throws(() => db.exec("UPDATE leads SET submission_id='retry' WHERE id=2"), /UNIQUE/);
+});

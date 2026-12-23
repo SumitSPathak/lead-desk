@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { startTestServer, addUser } from './helpers.js';
+import { runDigest } from '../server/lib/digest.js';
 import { migrate, openDb } from '../server/db.js';
 import { readFileSync } from 'node:fs';
 
@@ -29,9 +30,11 @@ test('digest covers midnight through late evening in India on a UTC host', async
   for (const time of ['22T18:29:59.999','22T18:30:00.000','23T18:29:59.999','23T18:30:00.000']) {
     insert(db, 'sales', null, '2026-12-' + time + 'Z');
   }
-  const { body } = await request('/api/internal/digest', { method: 'POST' });
+  const body = await runDigest(db, { send: async () => {} }, new Date('2026-12-24T03:30:00Z'));
   assert.equal(body.date, '2026-12-23');
   assert.deepEqual(body.leads.map(l => l.id), [2, 3]);
+  const response = await request('/api/internal/digest', { method: 'POST' });
+  assert.deepEqual(response.body, { date: body.date, count: 2 });
 });
 
 test('stats see persisted leads on cold start and roll over without a write', async t => {

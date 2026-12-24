@@ -89,3 +89,20 @@ Add a new numbered file to `server/migrations/`. The runner records each applied
 - A scheduler calls `POST /api/internal/digest` every day at 9:00 AM IST.
 - The enquiry form is embedded on several client websites. Mobile users on slow connections often tap Send more than once.
 - Migrations `001` to `003` have all been applied in production.
+
+## Manual Verification
+
+Manually tested by Sumit Pathak on 25 December 2026.
+
+- Accounts Manager displayed 134 leads.
+- Sales Manager displayed 266 leads.
+- Admin displayed all 400 seeded leads.
+- Previous day's summary reported 15 leads.
+- Test enquiry submitted successfully.
+- Today's lead counter increased from 0 to 1.
+- Total leads increased from 400 to 401.
+- New enquiry appeared in the leads list.
+
+All 11 automated tests passed.
+Production build completed successfully.
+
